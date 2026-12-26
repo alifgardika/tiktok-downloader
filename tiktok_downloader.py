@@ -9,6 +9,7 @@ Examples:
     python tiktok_downloader.py @akanechavess
     python tiktok_downloader.py https://www.tiktok.com/@akanechavess --part-size 50
     python tiktok_downloader.py akanechavess --part-size 0      # 1 zip for all
+    python tiktok_downloader.py akanechavess --part-size 25     # custom
     python tiktok_downloader.py akanechavess --list-only        # dry run, count only
 
 Resume: run the same command again. Finished videos are skipped
@@ -90,8 +91,33 @@ def ask_part_size() -> int:
     print("  1) All videos in 1 zip")
     print("  2) Parts of 50 videos per zip")
     print("  3) Parts of 100 videos per zip")
-    choice = input("Pick 1, 2 or 3 [2]: ").strip() or "2"
+    print("  4) Custom part size")
+    choice = input("Pick 1, 2, 3 or 4 [2]: ").strip() or "2"
+    if choice == "4":
+        while True:
+            value = input("Videos per zip: ").strip()
+            if value.isdigit() and int(value) > 0:
+                return int(value)
+            print("Enter a positive number, e.g. 25")
     return {"1": 0, "2": 50, "3": 100}.get(choice, 50)
+
+
+def ask_int(prompt: str, default: int) -> int:
+    while True:
+        value = input(prompt).strip()
+        if not value:
+            return default
+        if value.isdigit():
+            return int(value)
+        print("Enter a number, 0 or more.")
+
+
+def ask_yes_no(prompt: str, default: bool = False) -> bool:
+    suffix = "[Y/n]" if default else "[y/N]"
+    value = input(f"{prompt} {suffix} ").strip().lower()
+    if not value:
+        return default
+    return value in ("y", "yes")
 
 
 def main() -> int:
@@ -99,8 +125,8 @@ def main() -> int:
         description="Download all videos from a public TikTok profile.")
     parser.add_argument("profile", nargs="?",
                         help="TikTok username or profile link, e.g. @akanechavess")
-    parser.add_argument("--part-size", type=int, choices=[0, 50, 100],
-                        help="videos per zip: 0 = all in 1 zip, 50, or 100")
+    parser.add_argument("--part-size", type=int,
+                        help="videos per zip: 0 = all in 1 zip, or any number e.g. 25, 50, 100")
     parser.add_argument("--output", default=".",
                         help="folder to save into (default: current folder)")
     parser.add_argument("--list-only", action="store_true",
@@ -109,8 +135,19 @@ def main() -> int:
                         help="only consider the first N videos (for testing)")
     args = parser.parse_args()
 
+    interactive = len(sys.argv) == 1
+    if args.part_size is not None and args.part_size < 0:
+        parser.error("--part-size must be 0 or more")
+    if args.limit is not None and args.limit < 0:
+        parser.error("--limit must be 0 or more")
     profile = args.profile or input(
         "TikTok username or profile link: ").strip()
+    if interactive:
+        args.part_size = ask_part_size()
+        args.output = input("Output folder [.]: ").strip() or "."
+        limit = ask_int("Limit videos (0 = all) [0]: ", 0)
+        args.limit = limit or None
+        args.list_only = ask_yes_no("List only, download nothing?")
     if not profile:
         print("No username given.")
         return 2
