@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+tiktok-*/
+*.zip
+*.mp4
+archive.txt
+urls.txt
